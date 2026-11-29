@@ -1,0 +1,6 @@
+{
+  "name": "AwaazSaathi",
+  "description": "India's simplest voice-first business assistant for kirana store owners and small shopkeepers to track sales, stock, and customer credit by speaking naturally.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

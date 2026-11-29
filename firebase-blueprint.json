@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "User": {
+      "title": "Shop Owner User Profile",
+      "description": "Authenticated Google account profile for an AwaazSaathi shop owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Owner display name from Google profile.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google profile photo URL.",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner"],
+          "description": "Fixed application role for shop owners. Privilege escalation is forbidden."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was first created."
+        }
+      },
+      "required": ["uid", "name", "email", "photoURL", "role", "createdAt"]
+    },
+    "Shop": {
+      "title": "Registered Shop",
+      "description": "A small business / kirana shop owned by a single authenticated Firebase user.",
+      "type": "object",
+      "properties": {
+        "shopName": {
+          "type": "string",
+          "description": "Display name of the shop.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Immutable Firebase UID of the shop owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the shop owner.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Name of the shop owner.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "shopAddress": {
+          "type": "string",
+          "description": "Optional street address or locality of the shop.",
+          "maxLength": 300
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Optional shop contact phone number.",
+          "maxLength": 24
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional short description of what the shop sells.",
+          "maxLength": 500
+        },
+        "language": {
+          "type": "string",
+          "enum": [
+            "english",
+            "hinglish",
+            "hindi",
+            "kannada",
+            "bengali",
+            "tamil",
+            "telugu"
+          ],
+          "description": "Preferred UI and voice language. Defaults to english."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server timestamp when the shop was registered."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the shop details were last updated."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Operational status of the shop."
+        }
+      },
+      "required": [
+        "shopName",
+        "ownerUid",
+        "ownerEmail",
+        "ownerName",
+        "shopAddress",
+        "phoneNumber",
+        "description",
+        "language",
+        "createdAt",
+        "updatedAt",
+        "status"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Owner account profile keyed strictly by Firebase Authentication UID."
+    },
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Shop record keyed deterministically by owner UID (shopId == ownerUid) to prevent duplicate shop creation."
+    }
+  }
+}

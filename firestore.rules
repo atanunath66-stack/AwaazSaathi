@@ -1,0 +1,149 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core authentication and path helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+             id.size() >= 1 &&
+             id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['english', 'hinglish', 'hindi', 'kannada', 'bengali', 'tamil', 'telugu'];
+    }
+
+    // Schema validation blueprints synced with firebase-blueprint.json
+    function isValidUser(data) {
+      let requiredFields = ['uid', 'name', 'email', 'photoURL', 'role', 'createdAt'];
+      return data.keys().hasAll(requiredFields) &&
+             data.keys().hasOnly(requiredFields) &&
+             data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+             data.photoURL is string && data.photoURL.size() <= 500 &&
+             data.role == 'owner' &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidShop(data) {
+      let requiredFields = [
+        'shopName',
+        'ownerUid',
+        'ownerEmail',
+        'ownerName',
+        'shopAddress',
+        'phoneNumber',
+        'description',
+        'language',
+        'createdAt',
+        'updatedAt',
+        'status'
+      ];
+      return data.keys().hasAll(requiredFields) &&
+             data.keys().hasOnly(requiredFields) &&
+             data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120 &&
+             data.shopAddress is string && data.shopAddress.size() <= 300 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 24 &&
+             data.description is string && data.description.size() <= 500 &&
+             data.language is string && isValidLanguage(data.language) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.status in ['active', 'inactive'];
+    }
+
+    // Shop owner account profile collection
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+
+      allow create: if isVerified() &&
+                       isValidId(uid) &&
+                       request.auth.uid == uid &&
+                       isValidUser(incoming()) &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().email == request.auth.token.email &&
+                       incoming().role == 'owner' &&
+                       incoming().createdAt == request.time;
+
+      allow update: if isVerified() &&
+                       isValidId(uid) &&
+                       request.auth.uid == uid &&
+                       isValidUser(incoming()) &&
+                       incoming().uid == existing().uid &&
+                       incoming().email == request.auth.token.email &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'photoURL']);
+
+      allow delete: if false;
+    }
+
+    // Registered shop collection (one shop per owner, keyed by owner UID)
+    match /shops/{shopId} {
+      allow get: if isSignedIn() &&
+                    isValidId(shopId) &&
+                    ((resource == null && shopId == request.auth.uid) ||
+                     (resource != null && existing().ownerUid == request.auth.uid));
+
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isVerified() &&
+                       isValidId(shopId) &&
+                       shopId == request.auth.uid &&
+                       isValidShop(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().ownerEmail == request.auth.token.email &&
+                       incoming().status == 'active' &&
+                       incoming().createdAt == request.time &&
+                       incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+                       isValidId(shopId) &&
+                       existing().ownerUid == request.auth.uid &&
+                       isValidShop(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().ownerEmail == existing().ownerEmail &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().status == existing().status &&
+                       incoming().updatedAt == request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'shopName',
+                         'ownerName',
+                         'shopAddress',
+                         'phoneNumber',
+                         'description',
+                         'language',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if false;
+    }
+  }
+}
